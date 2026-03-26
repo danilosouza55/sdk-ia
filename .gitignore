@@ -1,2 +1,27 @@
-# SDK-IA — Arquivos gerados
+# ============================================
+# SDK-IA — .gitignore
+# ============================================
+
+# Variáveis de ambiente (contém senhas)
 .env
+
+# Logs
+*.log
+
+# Backups e temporários
+*.bak
+*.tmp
+*.swp
+*~
+tmp/
+
+# macOS
+.DS_Store
+
+# IDEs
+.vscode/
+.idea/
+*.code-workspace
+
+# Thumbnails
+Thumbs.db

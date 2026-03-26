@@ -1,12 +1,47 @@
-# 🤖 SDK-IA — Chat de IA Privado
+<p align="center">
+  <h1 align="center">🤖 SDK-IA</h1>
+  <p align="center">
+    Chat de IA <strong>100% privado e local</strong>, rodando na sua máquina com Docker.
+  </p>
+  <p align="center">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/licença-MIT-green.svg" alt="Licença MIT"></a>
+    <img src="https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose">
+    <img src="https://img.shields.io/badge/Open%20WebUI-interface-blueviolet" alt="Open WebUI">
+    <img src="https://img.shields.io/badge/Ollama-LLM%20local-orange" alt="Ollama">
+  </p>
+</p>
 
-Chat de IA **100% privado e local**, rodando na sua máquina com Docker.
+---
+
+## 📖 Sobre
+
+O **SDK-IA** é uma stack Docker pronta para rodar um assistente de IA local na sua máquina — sem enviar dados para a nuvem. Usa o [Ollama](https://ollama.com/) como backend de modelos e o [Open WebUI](https://github.com/open-webui/open-webui) como interface estilo ChatGPT.
+
+**Principais recursos:**
 
 - ✅ Interface web estilo ChatGPT
 - ✅ Modelos de IA rodando localmente (nada vai para a nuvem)
 - ✅ Suporte a programação, Q&A e estudo
 - ✅ RAG — faça upload de documentos (PDF, TXT, código) e pergunte sobre eles
 - ✅ Suporte a GPU AMD (ROCm)
+
+---
+
+## 📑 Índice
+
+- [Sobre](#-sobre)
+- [Pré-requisitos](#-pré-requisitos)
+- [Início Rápido](#-início-rápido)
+- [Makefile — Atalhos](#-makefile--atalhos)
+- [Uso Manual](#️-uso-manual-sem-o-script)
+- [Modelos Instalados](#-modelos-instalados)
+- [RAG — Treinar com Seus Documentos](#-rag--treinar-com-seus-documentos)
+- [Configuração](#️-configuração)
+- [Estrutura do Projeto](#️-estrutura-do-projeto)
+- [Comandos Úteis](#-comandos-úteis)
+- [Troubleshooting](#-troubleshooting)
+- [Contribuindo](#-contribuindo)
+- [Licença](#-licença)
 
 ---
 
@@ -42,15 +77,19 @@ sudo usermod -aG video,render $USER
 ## 🚀 Início Rápido
 
 ```bash
-# 1. Clone ou entre na pasta do projeto
-cd ~/Projetos/sdk-ia
+# 1. Clone o repositório
+git clone git@github.com:danilosouza55/sdk-ia.git
+cd sdk-ia
 
-# 2. (Opcional) Edite as senhas no arquivo .env
+# 2. Crie o .env a partir do exemplo e edite as senhas
+cp .env.example .env
 nano .env
 
 # 3. Execute o setup automático
 ./setup.sh
 ```
+
+> **Dica:** Você também pode usar `make setup` — veja a [seção Makefile](#-makefile--atalhos).
 
 O script vai:
 1. Subir os 4 containers (Ollama, Open WebUI, PostgreSQL, Redis)
@@ -58,6 +97,28 @@ O script vai:
 3. Baixar 3 modelos de IA automaticamente
 
 Quando terminar, acesse: **http://localhost:3000**
+
+---
+
+## 🎯 Makefile — Atalhos
+
+O projeto inclui um `Makefile` com atalhos para os comandos mais usados:
+
+```bash
+make help           # Mostra todos os comandos disponíveis
+make setup          # Executa o setup completo (containers + modelos)
+make env            # Cria .env a partir do .env.example
+make up             # Sobe todos os containers
+make down           # Para todos os containers
+make restart        # Reinicia todos os containers
+make status         # Mostra status dos containers
+make logs           # Logs em tempo real
+make stats          # Uso de CPU/RAM dos containers
+make pull-models    # Baixa os 3 modelos padrão
+make list-models    # Lista modelos instalados
+make update         # Atualiza imagens para última versão
+make clean          # Para e apaga tudo (⚠️ irreversível)
+```
 
 ---
 
@@ -166,8 +227,13 @@ ollama:
 ```
 sdk-ia/
 ├── docker-compose.yml   # Stack completa (4 serviços)
-├── .env                 # Variáveis de ambiente (senhas, configs)
+├── .env.example         # Template de variáveis (versionar este)
+├── .env                 # Variáveis de ambiente reais (NÃO versionado)
 ├── setup.sh             # Script de setup automático
+├── Makefile             # Atalhos para comandos Docker
+├── .editorconfig        # Padrões de formatação do editor
+├── .gitignore           # Arquivos ignorados pelo Git
+├── LICENSE              # Licença MIT
 └── README.md            # Este arquivo
 ```
 
@@ -175,7 +241,7 @@ sdk-ia/
 
 | Container | Imagem | Porta | Função |
 |-----------|--------|-------|--------|
-| sdk-ia-ollama | ollama/ollama:rocm | 11434 | Backend LLM (executa os modelos) |
+| sdk-ia-ollama | ollama/ollama:latest | 11434 | Backend LLM (executa os modelos) |
 | sdk-ia-webui | open-webui/open-webui | 3000 | Interface web do chat |
 | sdk-ia-postgres | pgvector/pgvector:pg16 | 5432 | Banco de dados + busca vetorial |
 | sdk-ia-redis | redis:7-alpine | 6379 | Cache de sessões |
@@ -255,3 +321,29 @@ docker compose logs postgres
 sudo usermod -aG video,render $USER
 # Faça logout e login
 ```
+
+---
+
+## 🤝 Contribuindo
+
+Contribuições são bem-vindas! Para colaborar:
+
+1. Faça um **fork** do projeto
+2. Crie uma branch para sua feature (`git checkout -b feature/minha-feature`)
+3. Commit suas mudanças (`git commit -m 'feat: minha nova feature'`)
+4. Push para a branch (`git push origin feature/minha-feature`)
+5. Abra um **Pull Request**
+
+Se encontrar um bug ou tiver sugestão, abra uma [issue](https://github.com/danilosouza55/sdk-ia/issues).
+
+---
+
+## 📄 Licença
+
+Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE) para mais informações.
+
+---
+
+<p align="center">
+  Feito com ❤️ por <a href="https://github.com/danilosouza55">danilosouza55</a>
+</p>

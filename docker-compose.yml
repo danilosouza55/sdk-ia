@@ -1,0 +1,152 @@
+# ============================================
+# SDK-IA — Chat de IA Privado
+# Docker Compose — Stack Completa
+# ============================================
+#
+# Serviços:
+#   1. Ollama          — Backend LLM (modo CPU)
+#   2. Open WebUI      — Interface web estilo ChatGPT
+#   3. PostgreSQL       — Banco de dados + PGVector (RAG)
+#   4. Redis            — Cache de sessões
+#
+# Uso:
+#   docker compose up -d
+#   Acesse: http://localhost:3000
+#
+
+services:
+  # =========================================
+  # Ollama — Backend LLM (CPU)
+  # =========================================
+  # Nota: RX 580 (Polaris/gfx803) não é suportada pelo ROCm 6+.
+  # Para GPUs AMD Vega ou mais novas, troque para ollama/ollama:rocm
+  ollama:
+    image: ollama/ollama:latest
+    container_name: sdk-ia-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=${OLLAMA_HOST:-0.0.0.0:11434}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - sdk-ia-net
+
+  # =========================================
+  # PostgreSQL + PGVector — Banco + Vetores
+  # =========================================
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sdk-ia-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-openwebui}
+      - POSTGRES_USER=${POSTGRES_USER:-openwebui}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-openwebui} -d ${POSTGRES_DB:-openwebui}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - sdk-ia-net
+
+  # =========================================
+  # Redis — Cache de Sessões
+  # =========================================
+  redis:
+    image: redis:7-alpine
+    container_name: sdk-ia-redis
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-troque_redis_senha_456}
+      --appendonly yes
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-troque_redis_senha_456}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sdk-ia-net
+
+  # =========================================
+  # Open WebUI — Interface Web
+  # =========================================
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: sdk-ia-webui
+    ports:
+      - "3000:8080"
+    environment:
+      # Conexão com Ollama
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
+      # Banco de dados PostgreSQL + PGVector
+      - DATABASE_URL=${DATABASE_URL:-postgresql://openwebui:troque_esta_senha_123@postgres:5432/openwebui}
+      # Redis
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-troque_redis_senha_456}@redis:6379/0
+      # Segurança
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:-troque_webui_secret_key_789}
+      # RAG com PGVector
+      - VECTOR_DB=pgvector
+      - RAG_EMBEDDING_ENGINE=ollama
+      - RAG_EMBEDDING_MODEL=nomic-embed-text:latest
+      - RAG_RERANKING_MODEL=
+      - CONTENT_EXTRACTION_ENGINE=default
+      - CHUNK_SIZE=1000
+      - CHUNK_OVERLAP=100
+    volumes:
+      - webui_data:/app/backend/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - sdk-ia-net
+
+# =========================================
+# Volumes Persistentes
+# =========================================
+volumes:
+  ollama_data:
+    name: sdk-ia-ollama-data
+  postgres_data:
+    name: sdk-ia-postgres-data
+  redis_data:
+    name: sdk-ia-redis-data
+  webui_data:
+    name: sdk-ia-webui-data
+
+# =========================================
+# Rede Interna
+# =========================================
+networks:
+  sdk-ia-net:
+    name: sdk-ia-network
+    driver: bridge

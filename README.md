@@ -1,0 +1,257 @@
+# 🤖 SDK-IA — Chat de IA Privado
+
+Chat de IA **100% privado e local**, rodando na sua máquina com Docker.
+
+- ✅ Interface web estilo ChatGPT
+- ✅ Modelos de IA rodando localmente (nada vai para a nuvem)
+- ✅ Suporte a programação, Q&A e estudo
+- ✅ RAG — faça upload de documentos (PDF, TXT, código) e pergunte sobre eles
+- ✅ Suporte a GPU AMD (ROCm)
+
+---
+
+## 📋 Pré-requisitos
+
+- **Docker** + **Docker Compose V2** instalados
+- **16GB+ RAM** recomendado
+- **GPU AMD** com drivers ROCm (opcional — funciona em CPU também)
+
+### Instalar Docker (se ainda não tem)
+
+```bash
+# Ubuntu/Debian
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER
+# Faça logout e login novamente
+```
+
+### Drivers AMD ROCm (para GPU)
+
+Se você tem uma GPU AMD e quer usá-la:
+
+```bash
+# Ubuntu 22.04/24.04
+sudo apt update
+sudo apt install -y rocm-dev rocm-libs
+sudo usermod -aG video,render $USER
+# Reinicie o PC
+```
+
+---
+
+## 🚀 Início Rápido
+
+```bash
+# 1. Clone ou entre na pasta do projeto
+cd ~/Projetos/sdk-ia
+
+# 2. (Opcional) Edite as senhas no arquivo .env
+nano .env
+
+# 3. Execute o setup automático
+./setup.sh
+```
+
+O script vai:
+1. Subir os 4 containers (Ollama, Open WebUI, PostgreSQL, Redis)
+2. Aguardar todos ficarem prontos
+3. Baixar 3 modelos de IA automaticamente
+
+Quando terminar, acesse: **http://localhost:3000**
+
+---
+
+## 🖥️ Uso Manual (sem o script)
+
+```bash
+# Subir os containers
+docker compose up -d
+
+# Verificar status
+docker compose ps
+
+# Baixar modelos manualmente
+docker exec sdk-ia-ollama ollama pull qwen2.5-coder:7b
+docker exec sdk-ia-ollama ollama pull llama3.1:8b
+docker exec sdk-ia-ollama ollama pull nomic-embed-text
+
+# Ver logs
+docker compose logs -f
+
+# Parar tudo
+docker compose down
+
+# Parar e apagar dados (cuidado!)
+docker compose down -v
+```
+
+---
+
+## 🧠 Modelos Instalados
+
+| Modelo | Tamanho | Uso | VRAM |
+|--------|---------|-----|------|
+| `qwen2.5-coder:7b` | ~4.7GB | Programação, geração de código | ~5GB |
+| `llama3.1:8b` | ~4.7GB | Q&A geral, estudo, conversação | ~5GB |
+| `nomic-embed-text` | ~274MB | Embeddings para RAG (busca em documentos) | ~300MB |
+
+### Instalar mais modelos
+
+```bash
+# Modelos menores (mais rápidos)
+docker exec sdk-ia-ollama ollama pull mistral:7b
+docker exec sdk-ia-ollama ollama pull phi3:mini
+
+# Modelos maiores (melhor qualidade, mais lentos)
+docker exec sdk-ia-ollama ollama pull deepseek-coder-v2:16b
+docker exec sdk-ia-ollama ollama pull llama3.1:70b
+
+# Ver modelos instalados
+docker exec sdk-ia-ollama ollama list
+```
+
+---
+
+## 📚 RAG — Treinar com Seus Documentos
+
+O Open WebUI suporta upload de documentos para fazer perguntas sobre eles:
+
+1. Acesse **http://localhost:3000**
+2. No menu lateral, vá em **Workspace > Knowledge**
+3. Crie uma nova coleção de conhecimento
+4. Faça upload de arquivos (PDF, TXT, Markdown, código)
+5. No chat, selecione a coleção e faça perguntas sobre os documentos
+
+**Formatos suportados**: PDF, TXT, MD, DOCX, CSV, JSON, código-fonte
+
+---
+
+## ⚙️ Configuração
+
+### Senhas e Segurança
+
+Edite o arquivo `.env` antes de rodar pela primeira vez:
+
+```env
+POSTGRES_PASSWORD=sua_senha_forte_aqui
+REDIS_PASSWORD=outra_senha_forte
+WEBUI_SECRET_KEY=chave_secreta_longa_e_aleatoria
+```
+
+### GPU AMD não reconhecida?
+
+Se o Ollama não usar a GPU, edite o `docker-compose.yml` e descomente a variável:
+
+```yaml
+environment:
+  - HSA_OVERRIDE_GFX_VERSION=9.0.0
+```
+
+Depois reinicie: `docker compose restart ollama`
+
+### Rodar sem GPU (modo CPU)
+
+Troque a imagem do Ollama no `docker-compose.yml`:
+
+```yaml
+ollama:
+  image: ollama/ollama:latest  # em vez de :rocm
+  # Remova as linhas "devices:" e "group_add:"
+```
+
+---
+
+## 🗂️ Estrutura do Projeto
+
+```
+sdk-ia/
+├── docker-compose.yml   # Stack completa (4 serviços)
+├── .env                 # Variáveis de ambiente (senhas, configs)
+├── setup.sh             # Script de setup automático
+└── README.md            # Este arquivo
+```
+
+### Containers
+
+| Container | Imagem | Porta | Função |
+|-----------|--------|-------|--------|
+| sdk-ia-ollama | ollama/ollama:rocm | 11434 | Backend LLM (executa os modelos) |
+| sdk-ia-webui | open-webui/open-webui | 3000 | Interface web do chat |
+| sdk-ia-postgres | pgvector/pgvector:pg16 | 5432 | Banco de dados + busca vetorial |
+| sdk-ia-redis | redis:7-alpine | 6379 | Cache de sessões |
+
+### Volumes (dados persistentes)
+
+| Volume | Conteúdo |
+|--------|----------|
+| sdk-ia-ollama-data | Modelos de IA baixados |
+| sdk-ia-postgres-data | Banco de dados, histórico de conversas |
+| sdk-ia-redis-data | Cache de sessões |
+| sdk-ia-webui-data | Configurações e uploads do Open WebUI |
+
+---
+
+## 🔧 Comandos Úteis
+
+```bash
+# Status dos containers
+docker compose ps
+
+# Logs em tempo real
+docker compose logs -f
+
+# Logs de um serviço específico
+docker compose logs -f ollama
+
+# Reiniciar um serviço
+docker compose restart ollama
+
+# Entrar no container do Ollama
+docker exec -it sdk-ia-ollama bash
+
+# Ver uso de recursos
+docker stats
+
+# Atualizar imagens para última versão
+docker compose pull
+docker compose up -d
+```
+
+---
+
+## ❓ Troubleshooting
+
+### "Ollama não responde"
+```bash
+# Verifique se está rodando
+docker compose ps ollama
+# Veja os logs
+docker compose logs ollama
+```
+
+### "GPU não está sendo usada"
+```bash
+# Dentro do container, verifique ROCm
+docker exec sdk-ia-ollama rocm-smi
+# Se não funcionar, descomente HSA_OVERRIDE_GFX_VERSION no docker-compose.yml
+```
+
+### "Modelo muito lento"
+- Modelos 7B são os mais rápidos pro seu hardware
+- Verifique se a GPU está sendo usada (veja acima)
+- Feche outros programas que usem muita RAM
+
+### "Open WebUI não carrega"
+```bash
+# Verifique se todos os serviços estão healthy
+docker compose ps
+# Se o postgres não subiu, verifique as senhas no .env
+docker compose logs postgres
+```
+
+### "Erro de permissão na GPU"
+```bash
+# Adicione seu usuário aos grupos necessários
+sudo usermod -aG video,render $USER
+# Faça logout e login
+```
